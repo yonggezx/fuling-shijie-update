@@ -2319,6 +2319,8 @@
     // 存储从主进程接收的配置和模型列表
     let petConfig = null;
     let petModels = [];
+    // 渲染倍率（0.5~3，1=按 devicePixelRatio）：setupIpc(int:config / pet:render-scale) 与 loadModel 共用
+    let currentRenderScale = 1.0;
 
     async function init() {
       // ★ 干净加载模式：跳过所有 Cubism2 patch，只用标准 pixi-live2d-display 方式显示
@@ -5086,6 +5088,21 @@
           modelBaseW = baseW;
           modelBaseH = baseH;
 
+          // ★ 应用渲染倍率（renderScale × devicePixelRatio）
+          //   干净加载模式会在上面提前 return，走不到 loadModel 末尾的补应用逻辑，所以这里也要应用一次；
+          //   改 resolution 后必须 resize 让画布缓冲按新分辨率重建，否则视口 = screen × resolution 超出画布，
+          //   模型会成倍放大、位移并被裁切
+          try {
+            const dpr = window.devicePixelRatio || 1;
+            const rsClean = (typeof currentRenderScale === 'number' && isFinite(currentRenderScale) && currentRenderScale > 0) ? currentRenderScale : 1.0;
+            const targetResClean = rsClean * dpr;
+            if (pixiApp.renderer && pixiApp.renderer.resolution !== targetResClean) {
+              pixiApp.renderer.resolution = targetResClean;
+              pixiApp.renderer.resize(winW, winH);
+              console.log('[RenderScale] 模型加载后应用 PIXI resolution =', rsClean, '× dpr', dpr, '=', targetResClean.toFixed(2), 'canvas=' + pixiApp.renderer.view.width + 'x' + pixiApp.renderer.view.height);
+            }
+          } catch (e) { console.warn('[RenderScale] 模型加载后应用失败:', e.message); }
+
           // 绑定点击事件
           currentModel.on('hit', (hitAreas) => {
             if (!hitAreas || hitAreas.length === 0) return;
@@ -6396,6 +6413,8 @@
           if (typeof currentRenderScale !== 'undefined' && currentRenderScale !== 1.0) {
             const dpr = window.devicePixelRatio || 1;
             pixiApp.renderer.resolution = currentRenderScale * dpr;
+            // ★ 改 resolution 后必须 resize 让画布缓冲按新分辨率重建，否则模型会放大偏移、被窗口裁切
+            pixiApp.renderer.resize(windowW, windowH);
             console.log('[RenderScale] 模型加载后应用 PIXI resolution =', currentRenderScale, '× dpr', dpr, '=', (currentRenderScale*dpr).toFixed(2));
           }
         } catch(e) { console.warn('[RenderScale] 模型加载后应用失败:', e.message); }
@@ -8216,8 +8235,7 @@
     }
 
     function setupIpc() {
-      // ★ 渲染倍率（同时影响模型和键盘叠加层清晰度）
-      let currentRenderScale = 1.0;
+      // ★ 渲染倍率（同时影响模型和键盘叠加层清晰度）：currentRenderScale 在外层作用域声明，loadModel 也要读取
 
       window.api.on('init:config', (config) => {
         petConfig = config;
@@ -8244,8 +8262,15 @@
             try {
               const dpr = window.devicePixelRatio || 1;
               if (pixiApp && pixiApp.renderer) {
-                pixiApp.renderer.resolution = rs * dpr;
-                console.log('[RenderScale] 初始化 PIXI resolution =', rs, '× dpr', dpr, '=', (rs*dpr).toFixed(2));
+                const targetRes = rs * dpr;
+                // ★ 只有分辨率真的变了才动 PIXI：改 resolution 后必须跟着 resize 重算画布缓冲，
+                //   否则视口 = screen × resolution 会超出实际画布，模型被成倍放大并偏到角落裁切
+                //   （之前这里只改 resolution 不 resize，切换"始终置顶/点击穿透"等任意设置广播 init:config 后模型就位移显示不全）
+                if (pixiApp.renderer.resolution !== targetRes) {
+                  pixiApp.renderer.resolution = targetRes;
+                  pixiApp.renderer.resize(window.innerWidth || windowW, window.innerHeight || windowH);
+                  console.log('[RenderScale] 初始化 PIXI resolution =', rs, '× dpr', dpr, '=', targetRes.toFixed(2));
+                }
               }
             } catch(e) { console.error('[RenderScale] 初始化失败:', e); }
           }
