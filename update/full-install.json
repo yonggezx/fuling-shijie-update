@@ -1,11 +1,11 @@
 {
   "fullInstall": {
     "version": "1.0.14",
-    "releaseDate": "2026-11-24",
+    "releaseDate": "2026-12-25",
     "changes": "## v1.0.14 更新\n\n修复已知问题",
     "url": "https://github.com/yonggezx/fuling-shijie-update/releases/download/v1.0.14/FulingShijie-Installer-Setup-v1.0.14.exe",
-    "checksum": "kzdiD2pUrNhNpi2DUYggNjQg5MFGmeuhtVwwGJSmk4Y7RKGP3lbtk4JdrEM7XHYa0Ahvlor42bjm+53yBJWr7Q==",
-    "size": 296774438,
+    "checksum": "65H2ezQYdhidkb/WHZgc3SNEFmAMXmKntex6PzoxSN8kTdm34BGlNdjYXDwz6KTi5TL5tt7KZPrP7RqLqewpvw==",
+    "size": 296769262,
     "fileName": "FulingShijie-Installer-Setup-v1.0.14.exe",
     "tag": "v1.0.14",
     "isFullPackage": true
